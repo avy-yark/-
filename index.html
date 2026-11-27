@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поиск артикула — где лежит</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+       background:#eef2f7;color:#0f172a;min-height:100vh;-webkit-text-size-adjust:100%}
+  header{padding:22px 16px 6px;text-align:center}
+  h1{font-size:19px;margin:0 0 4px;font-weight:650;letter-spacing:.2px}
+  .sub{font-size:13px;color:#64748b}
+  .wrap{max-width:780px;margin:0 auto;padding:0 14px 70px}
+  .searchbox{position:relative;margin:14px 0 8px}
+  input#q{width:100%;padding:16px 48px 16px 16px;font-size:21px;font-weight:700;
+    border:2px solid #cbd5e1;border-radius:14px;background:#fff;outline:none;
+    letter-spacing:.6px;transition:.15s;font-family:ui-monospace,Menlo,Consolas,monospace}
+  input#q:focus{border-color:#2563eb;box-shadow:0 0 0 4px rgba(37,99,235,.13)}
+  input#q::placeholder{font-weight:400;letter-spacing:0;color:#94a3b8;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .clear{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;
+    background:#e2e8f0;color:#475569;width:30px;height:30px;border-radius:50%;
+    font-size:15px;cursor:pointer;display:none;line-height:1}
+  .clear:hover{background:#cbd5e1}
+  .hint{font-size:13.5px;color:#64748b;margin:8px 2px 16px;line-height:1.5}
+  .hint b{color:#0f172a}
+  .card{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:10px;
+    box-shadow:0 1px 2px rgba(15,23,42,.07),0 1px 3px rgba(15,23,42,.05);
+    animation:pop .18s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .art{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;font-weight:700;
+    margin-bottom:9px;color:#0f172a}
+  .route{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:17px;font-weight:700}
+  .chip{padding:5px 11px;border-radius:9px;white-space:nowrap}
+  .c-shelf{background:#e0f2fe;color:#0369a1}
+  .c-level{background:#ede9fe;color:#6d28d9}
+  .c-box{background:#fef3c7;color:#b45309}
+  .arrow{color:#94a3b8;font-weight:400}
+  .note{font-size:13px;color:#b45309;margin-top:7px}
+  details{margin-top:9px}
+  summary{cursor:pointer;font-size:13px;color:#2563eb;outline:none;user-select:none}
+  summary:hover{text-decoration:underline}
+  .items{margin-top:9px;display:flex;flex-wrap:wrap;gap:6px}
+  .items span{background:#f1f5f9;border-radius:7px;padding:3px 8px;font-size:13px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;color:#334155}
+  .items span.hit{background:#fde68a;color:#78350f;font-weight:700}
+  .btn{display:block;width:100%;margin:22px 0 12px;padding:13px;border-radius:13px;
+    border:2px dashed #cbd5e1;background:transparent;color:#475569;font-size:14.5px;
+    font-weight:600;cursor:pointer;transition:.15s}
+  .btn:hover{border-color:#94a3b8;background:#fff;color:#0f172a}
+  .cat-h{font-size:15px;margin:26px 0 10px;padding-bottom:6px;border-bottom:2px solid #cbd5e1;
+    color:#0369a1;text-transform:uppercase;letter-spacing:.6px}
+  .cat-h3{font-size:13px;margin:16px 0 8px;color:#6d28d9;text-transform:uppercase;letter-spacing:.5px}
+  .empty{text-align:center;padding:34px 10px;color:#94a3b8;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Поиск артикула</h1>
+  <div class="sub">Введите номер — покажу стеллаж, полку и коробку</div>
+</header>
+
+<div class="wrap">
+  <div class="searchbox">
+    <input id="q" type="text" inputmode="numeric" autocomplete="off" autofocus placeholder="Например: 90619">
+    <button class="clear" id="clear" title="Очистить">✕</button>
+  </div>
+  <div class="hint" id="hint"></div>
+  <div id="results"></div>
+
+  <button class="btn" id="catBtn">📦 Показать весь каталог</button>
+  <div id="catalog"></div>
+</div>
+
+<script>
+/* ================= ДАННЫЕ ================= */
+const DATA = [
+ {shelf:1, levels:[
+   {level:3, boxes:[
+     {name:"Коробка 1", items:"90619, 99346, 99483, 30150, 32048, 33090, 18281, 18614, 85004, 96093"},
+     {name:"Коробка 2", items:"33908, 31449, 01412, 33180, 65419, 80160, 83871, 92316, 38925"},
+     {name:"Коробка 3", items:"04130, 94808, 17914, 86568, 18966, 51610, 98202, 82362, 78532, 09098, 21293"},
+     {name:"Коробка 4", items:"97700, 98165, 06868, 08930, 10655, 38970, 74978"},
+     {name:"Коробка 5", items:"37463, 70932, 90267"},
+     {name:"Коробка 6", items:"90121, 28881, 90893, 93658, 15624, 15408, 18416, 37102, 38031, 84489, 86957, 94983"},
+     {name:"Коробка 7", items:"97700, 38970, 28881, 86537, 74112, 06868, 80764, 31355, 95591, 08954, 27103, 07285, 99193", note:"артикул 99193 — сбоку от коробки"}
+   ]},
+   {level:2, boxes:[
+     {name:"Коробка 1", items:"70680, 05489, 25222, 01726, 30679, 30082"},
+     {name:"Коробка 2", items:"99292, 39931, 30273, 97236, 95652, 85820, 92118, 34228, 18263", note:"стоит на коробке 1"},
+     {name:"Коробка 3", items:"99483, 36969, 30808, 83413, 92941, 86872, 26229, 87958, 92439, 25802, 19376, 28889, 89439"},
+     {name:"Коробка 4", items:"33618, 03195, 08633, 31445, 38406, 77047, 79232", note:"стоит на коробке 3"},
+     {name:"Коробка 5", items:"96802, 90763, 99650, 98394, 16300, 17542, 00177, 87497"},
+     {name:"Коробка 6", items:"34202, 99414, 99711, 02419, 17642, 12487, 72196, 20031, 31340, 17914, 21293, 93962"},
+     {name:"Коробка 7", items:"96802, 13830, 70758, 91029, 06028"},
+     {name:"Коробка 8", items:"94921, 35551, 01962, 03454, 82270, 90398"},
+     {name:"Коробка 9", items:"72936, 10049, 17822, 02747, 30572, 30671", note:"стоит на коробке 8"},
+     {name:"Коробка 10", items:"32338, 35728, 39009, 03874, 18089, 68113, 82270, 83819, 90411"},
+     {name:"Коробка 11", items:"80801, 85042, 91104, 97434, 33863, 00408, 18645, 27448, 68946, 69745", note:"стоит на коробке 10"},
+     {name:"Сбоку от коробки 10", items:"00835, 94853, 92262, 05076, 90688, 87497, 55519"}
+   ]},
+   {level:1, boxes:[
+     {name:"Коробка 1", items:"98226, 90763, 34341, 89002, 75975, 62401, 70031, 87527, 05298, 23747, 90398, 83659"},
+     {name:"Коробка 2", items:"95126, 95089, 12586, 04246, 90534, 92750, 93153, 19376, 07292, 34099", note:"стоит на коробке 1"},
+     {name:"Коробка 3", items:"98417, 39139, 38925, 78471, 90237, 26243, 99223, 99056"},
+     {name:"Коробка 4", items:"39139, 58205, 83659, 02235"},
+     {name:"Коробка 5", items:"33618, 02747, 03195, 17741, 38901, 72936, 87633, 95829, 99193"},
+     {name:"Коробка 6", items:"73742, 73759, 89521, 31241, 46951, 74459, 89521, 80597, 02631, 04574, 77535", note:"стоит на коробке 5"},
+     {name:"Коробка 7", items:"19901, 87008, 01573, 08954, 21293, 90121, 01719"},
+     {name:"Коробка 8", items:"99490, 01573, 85264, 85370, 92118, 99209"},
+     {name:"Коробка 9", items:"92316, 96345, 98394, 33908, 35728, 03874, 06103, 38925, 65419, 83147, 86469"}
+   ]}
+ ]},
+ {shelf:2, levels:[
+   {level:3, boxes:[
+     {name:"Коробка 1", items:"18218, 30794, 21293, 41932, 31340, 86537, 02419, 71854, 88814"},
+     {name:"Коробка 2", items:"35728, 38279, 34150, 06103, 87958, 87527, 89002, 89439, 91227, 97090, 98844"},
+     {name:"Коробка 3", items:"03195, 499650, 33180, 38925, 95447, 86407"},
+     {name:"Коробка 4", items:"41154, 82447, 90107, 96345, 03874, 31445, 86469, 83147, 75135, 87633, 65174, 38925, 06103"},
+     {name:"Коробка 5", items:"91036, 92866, 17512, 13830, 37003, 38970, 58909, 83116"},
+     {name:"Коробка 6", items:"05069, 05076, 10007, 69394, 69950, 91029, 95454"},
+     {name:"Коробка 7", items:"97199, 83659, 99520, 17567, 59524, 66249"},
+     {name:"Сбоку от коробки 7", items:"10391, 10049, 72936, 84755"}
+   ]},
+   {level:2, boxes:[
+     {name:"Коробка 1", items:"19376, 99650, 90763, 90237, 25802, 05342"},
+     {name:"Коробка 2", items:"31210, 31296, 02013, 07148, 20968, 46517, 94846, 31302", note:"лежит на коробке 1"},
+     {name:"Коробка 3", items:"98394, 72929, 76729, 90336, 00177, 16300"},
+     {name:"Коробка 4", items:"399650, 92392, 00408"},
+     {name:"Коробка 5", items:"97687, 96093, 91425, 18298, 92170, 95317, 97434, 18966, 76019, 24065, 01528"},
+     {name:"Коробка 6", items:"18416, 36701, 85820, 80429"},
+     {name:"Коробка 7", items:"31744, 08015, 81334, 83581"},
+     {name:"Коробка 8", items:"12029, 01914"},
+     {name:"Сбоку от коробки 8", items:"10391"}
+   ]},
+   {level:1, boxes:[
+     {name:"Коробка 1", items:"31508, 31744, 04574, 67529, 83581, 91746"},
+     {name:"Коробка 2", items:"10278, 30879, 98615, 89927, 12029, 82447"},
+     {name:"Коробка 3", items:"38895, 84489, 32121, 06356, 15624, 99148, 90114, 97632, 41970, 38031, 04236"},
+     {name:"Коробка 4", items:"17741, 38406, 92521, 89927, 07230"},
+     {name:"Коробка 5", items:"90336, 34851, 06844, 18614, 26243, 87732, 90411, 96345"},
+     {name:"Коробка 6", items:"98226, 30503, 32965, 70031, 78945, 85080"},
+     {name:"Коробка 7", items:"30817, 31584, 01573, 12197, 20814, 67710, 92415, 06356, 99148"}
+   ]}
+ ]},
+ {shelf:3, levels:[
+   {level:3, boxes:[
+     {name:"Коробка 1", items:"31508, 91746, 78938, 84236, 05168"},
+     {name:"Коробка 2", items:"12029, 23747, 85820, 82447, 28891, 95591, 16535, 62401, 75975, 90121"},
+     {name:"Коробка 3", items:"08015, 05625, 83581, 98578, 38512, 90527, 95850"},
+     {name:"Коробка 4", items:"98226, 58205, 89002, 90336"}
+   ]},
+   {level:2, boxes:[
+     {name:"Коробка 1", items:"33618, 31227, 02365, 05779, 10391, 18380, 03178, 70697, 71656, 84755, 87671, 93184, 95829"},
+     {name:"Коробка 2", items:"12647, 22641, 28772, 03973, 18485, 20968, 17499, 31296"},
+     {name:"Коробка 3", items:"05168, 74442, 87428, 92262, 92552, 94990, 97014, 36969, 84687, 03508"},
+     {name:"Коробка 4", items:"31241, 01719, 82683, 85219, 92262"},
+     {name:"Коробка 5", items:"34936, 33887, 01573, 19901, 67529, 80320, 80597, 87008"},
+     {name:"Коробка 6", items:"93658, 33306, 00569, 06356, 09821, 20109, 94310, 99650"},
+     {name:"Коробка 7", items:"05168, 85967, 93658, 80764, 16535, 65419, 90107, 92316, 58909, 03195, 32965, 65174, 38970"}
+   ]},
+   {level:1, boxes:[
+     {name:"Коробка 1", items:"03420, 04236, 19949, 41970, 66560, 69974, 81686, 93986, 99650"},
+     {name:"Коробка 2", items:"01856, 95768, 85820, 91104, 18416, 38958, 80429"},
+     {name:"Коробка 3", items:"97700, 93962, 34202, 33788"},
+     {name:"Коробка 4", items:"39931, 05960, 95652, 17536, 17529, 85127, 95652, 26182, 18263, 01726, 98202, 92118, 85264, 85820, 90275, 34844, 99223, 30198, 24942, 30679, 08282, 18966"},
+     {name:"Коробка 5", items:"34936, 31744, 01573, 80597"},
+     {name:"Коробка 6", items:"67710, 01573, 92736, 19820, 87008, 85127, 85820, 26182, 93627, 21293, 90534, 92415"},
+     {name:"Коробка 7", items:"15408, 18416, 97014, 75135, 07292, 80764, 82447, 94808"}
+   ]}
+ ]}
+];
+
+/* ================= ИНДЕКС ================= */
+const ALL = [];
+const INDEX = new Map();
+
+DATA.forEach(s => s.levels.forEach(l => l.boxes.forEach(b => {
+  const items = b.items.split(',').map(t => t.trim()).filter(Boolean);
+  const box = { shelf: s.shelf, level: l.level, name: b.name, note: b.note || '', items };
+  ALL.push(box);
+  items.forEach(it => {
+    if (!INDEX.has(it)) INDEX.set(it, []);
+    const arr = INDEX.get(it);
+    if (arr[arr.length - 1] !== box) arr.push(box);
+  });
+})));
+
+/* ================= UI ================= */
+const input   = document.getElementById('q');
+const clearBtn= document.getElementById('clear');
+const hint    = document.getElementById('hint');
+const results = document.getElementById('results');
+const catBtn  = document.getElementById('catBtn');
+const catalog = document.getElementById('catalog');
+
+const norm = s => s.trim().toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g, '');
+
+function card(box, hit, showArt) {
+  const items = box.items.map(it =>
+    `<span class="${it === hit ? 'hit' : ''}">${it}</span>`).join('');
+  return `<div class="card">
+    ${showArt ? `<div class="art">Артикул ${hit}</div>` : ''}
+    <div class="route">
+      <span class="chip c-shelf">Стеллаж ${box.shelf}</span>
+      <span class="arrow">→</span>
+      <span class="chip c-level">Полка ${box.level}</span>
+      <span class="arrow">→</span>
+      <span class="chip c-box">${box.name}</span>
+    </div>
+    ${box.note ? `<div class="note">↳ ${box.note}</div>` : ''}
+    <details><summary>Содержимое коробки (${box.items.length})</summary>
+      <div class="items">${items}</div></details>
+  </div>`;
+}
+
+function render() {
+  const query = norm(input.value);
+  clearBtn.style.display = input.value ? 'block' : 'none';
+
+  if (!query) {
+    results.innerHTML = '';
+    hint.innerHTML = `Введите артикул — покажу стеллаж, полку и коробку.<br>
+      В базе: <b>${ALL.length}</b> коробок, <b>${INDEX.size}</b> уникальных артикулов.`;
+    return;
+  }
+
+  const exact = INDEX.get(query) || [];
+
+  if (exact.length) {
+    const sorted = [...exact].sort((a,b) => a.shelf - b.shelf || b.level - a.level);
+    hint.innerHTML = `Артикул <b>${query}</b> — найдено мест: <b>${sorted.length}</b>`;
+    results.innerHTML = sorted.map(b => card(b, query, false)).join('');
+    return;
+  }
+
+  const sim = [];
+  for (const [k, v] of INDEX) if (k.indexOf(query) !== -1) sim.push([k, v]);
+  sim.sort((a, b) => a[0].localeCompare(b[0]));
+
+  if (!sim.length) {
+    hint.innerHTML = `Артикул <b>${query}</b> не найден. Проверьте цифры.`;
+    results.innerHTML = `<div class="empty">Ничего не нашлось 🤷</div>`;
+    return;
+  }
+
+  hint.innerHTML = `Точного совпадения нет. Похожих артикулов: <b>${sim.length}</b>`;
+  results.innerHTML = sim.slice(0, 40).map(([k, v]) =>
+    v.map(b => card(b, k, true)).join('')).join('');
+}
+
+input.addEventListener('input', render);
+input.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { input.value = ''; render(); input.focus(); }
+});
+clearBtn.addEventListener('click', () => { input.value = ''; render(); input.focus(); });
+
+/* ================= КАТАЛОГ ================= */
+let catOpen = false, catBuilt = false;
+
+catBtn.addEventListener('click', () => {
+  catOpen = !catOpen;
+  if (catOpen && !catBuilt) {
+    let html = '', cs = null, cl = null;
+    ALL.forEach(b => {
+      if (b.shelf !== cs) { cs = b.shelf; cl = null; html += `<h2 class="cat-h">Стеллаж ${cs}</h2>`; }
+      if (b.level !== cl) { cl = b.level; html += `<h3 class="cat-h3">Полка ${cl}</h3>`; }
+      html += card(b, null, false);
+    });
+    catalog.innerHTML = html;
+    catBuilt = true;
+  }
+  catalog.style.display = catOpen ? 'block' : 'none';
+  catBtn.textContent = catOpen ? '✕ Скрыть каталог' : '📦 Показать весь каталог';
+});
+
+catalog.style.display = 'none';
+render();
+</script>
+</body>
+</html>
