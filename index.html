@@ -335,16 +335,7 @@ function renderEdit(){
   eView.innerHTML=html;
   wireEdit();
 }
-function wireEdit(){
-  var rb=$("resetBtn");
-  if(rb)rb.addEventListener("click",function(){
-    if(!confirm("Сбросить всё?"))return;
-    try{localStorage.removeItem(KEY)}catch(e){}
-    boxes=buildDefaults();
-    renderEdit();
-    renderSearch();
-    toast("Сброшено");
-  });
+
   var allBtns=eView.querySelectorAll(".ch button");
   for(var i=0;i<allBtns.length;i++){
     (function(btn){
